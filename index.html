@@ -170,7 +170,7 @@ input[type=range]:focus-visible{outline:1px dashed #fff8}
 <div id="bg" class="b-title"></div>
 
 <div id="game" class="hide">
- <div id="top"><button class="sm" id="bBack" aria-label="이전 대사로">◀ BACK</button><button class="sm" id="bLog">LOG</button><button class="sm" id="bAuto">AUTO</button><button class="sm" id="bSkip">SKIP</button><button class="sm" id="bMenu" aria-label="메뉴">≡</button></div>
+ <div id="top"><button class="sm" id="bBack" aria-label="이전 대사로">◀ BACK</button><button class="sm" id="bBgm" aria-label="배경음악 켜기/끄기">BGM</button><button class="sm" id="bLog">LOG</button><button class="sm" id="bAuto">AUTO</button><button class="sm" id="bSkip">SKIP</button><button class="sm" id="bMenu" aria-label="메뉴">≡</button></div>
  <div id="stat" class="bx" title="눌러서 속마음 접기/펴기">
   <div id="when"></div>
   <div id="chips">
@@ -224,14 +224,14 @@ const $=i=>document.getElementById(i);
 const DEF={txt:60,au:40,bgm:60,full:0,sr:1,shk:1,calm:0};
 const cfg=Object.assign({},DEF,LS.g('cfg')||{});
 const BGM=(()=>{let ctx=null,g=null,gm=null,gf=null,on=0,mode='main',fb=null,fs=null,want='main';
- const lv=v=>Math.pow((v==null?60:v)/100,1.6)*0.9;
- async function dec(k){const r=await fetch(AUD[k]);const ab=await r.arrayBuffer();return await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)})}
+ const lv=v=>cfg.mute?0:Math.pow((v==null?60:v)/100,1.6)*0.9;
+ async function dec(k){const u=AUD[k];let ab;if(u.startsWith('data:')){const bs=atob(u.slice(u.indexOf(',')+1));const n=bs.length,arr=new Uint8Array(n);for(let i=0;i<n;i++)arr[i]=bs.charCodeAt(i);ab=arr.buffer}else{const r=await fetch(u);ab=await r.arrayBuffer()}return await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)})}
  const ext=()=>!!new Audio().canPlayType('audio/ogg; codecs="vorbis"')?['ogg','m4a']:['m4a','ogg'];
  async function load(names){for(const x of ext()){try{const o=[];for(const n of names)o.push(await dec(n+'_'+x));return o}catch(e){}}return null}
  function ramp(node,v,t){const n=ctx.currentTime;node.gain.cancelScheduledValues(n);node.gain.setValueAtTime(node.gain.value,n);node.gain.linearRampToValueAtTime(v,n+t)}
  function playFrenzy(){if(!fb)return;if(fs){try{fs.stop()}catch(e){}fs=null}const t=ctx.currentTime+0.05,D=fb.duration;const lp=()=>{const sg=ctx.createGain();sg.connect(gf);const s=ctx.createBufferSource();s.buffer=fb;s.connect(sg);sg.gain.setValueAtTime(0,ctx.currentTime);sg.gain.linearRampToValueAtTime(1,ctx.currentTime+1.2);s.start();s.onended=()=>{if(fs===s&&mode==='frenzy')lp()};fs=s};lp()}
  function setMode(m){want=m;if(!ctx||mode===m)return;mode=m;if(m==='frenzy'){ramp(gm,0,1.5);gf.gain.value=1;const go=()=>{if(mode==='frenzy')playFrenzy()};if(fb)go();else load(['frenzy']).then(r=>{if(r){fb=r[0];go()}})}else{if(fs){const s=fs;fs=null;ramp(gf,0,1.2);setTimeout(()=>{try{s.stop()}catch(e){}},1400)}ramp(gm,1,2)}}
- function start(){if(on){if(ctx&&ctx.state==='suspended'&&!document.hidden)ctx.resume();return}on=1;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();g=ctx.createGain();g.gain.value=lv(cfg.bgm);g.connect(ctx.destination);gm=ctx.createGain();gf=ctx.createGain();gm.connect(g);gf.connect(g);gf.gain.value=0;if(ctx.state==='suspended')ctx.resume();
+ function start(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(on){if(ctx&&ctx.state==='suspended'&&!document.hidden)ctx.resume();return}on=1;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();g=ctx.createGain();g.gain.value=lv(cfg.bgm);g.connect(ctx.destination);gm=ctx.createGain();gf=ctx.createGain();gm.connect(g);gf.connect(g);gf.gain.value=0;if(ctx.state==='suspended')ctx.resume();
   load(['intro','loop']).then(b=>{if(!b)return;const DI=Math.min(b[0].duration,19.191655),DL=Math.min(b[1].duration,19.998844),X=0.006;const t=ctx.currentTime+0.1;const ga=ctx.createGain(),gl=ctx.createGain();ga.connect(gm);gl.connect(gm);const a=ctx.createBufferSource();a.buffer=b[0];a.connect(ga);ga.gain.setValueAtTime(1,t+DI-X);ga.gain.linearRampToValueAtTime(0,t+DI);a.start(t);a.stop(t+DI+0.01);const l=ctx.createBufferSource();l.buffer=b[1];l.loop=true;l.loopStart=0;l.loopEnd=DL;l.connect(gl);gl.gain.setValueAtTime(0,t+DI-X);gl.gain.linearRampToValueAtTime(1,t+DI);l.start(t+DI-X)});
   if(want==='frenzy'){gm.gain.value=0;mode='main';setMode('frenzy')}}catch(e){}}
  function vol(v){if(g)g.gain.setTargetAtTime(lv(v),ctx.currentTime,0.05)}
@@ -255,7 +255,7 @@ function apply(fx,flags){for(const k in fx||{}){let v=fx[k];if(v===''||v==null)c
 const lines=a=>(a||[]).filter(l=>String(l.t||'').trim()&&test(l.if)).map(l=>l.bg?[l.w,fx(l.t),l.bg]:[l.w,fx(l.t)]);
 function toast(t){const d=el('div','bx',t);d.id='toast';$('app').append(d);setTimeout(()=>d.remove(),1700)}
 function diff(b){const ic={a:'호감도',t:'갈증',h:'체력',s:'의심도'},o=[];for(const k in ic){const d=st.s[k]-b[k];if(d)o.push(ic[k]+' '+(d>0?'+':'')+d)}if(o.length)toast(o.join('  ·  '))}
-function applyCfg(){BGM.vol(cfg.bgm);$('bg').classList.toggle('calm',!!cfg.calm);LS.s('cfg',cfg)}
+function applyCfg(){BGM.vol(cfg.bgm);const bb=$('bBgm');if(bb){bb.classList.toggle('on',!cfg.mute);bb.style.textDecoration=cfg.mute?'line-through':'';bb.style.opacity=cfg.mute?.6:1}$('bg').classList.toggle('calm',!!cfg.calm);LS.s('cfg',cfg)}
 function setBg(c,rain){const b=$('bg');c=c||'title';const im=c.startsWith('img:')&&IMGS[c.slice(4)];b.className=(im?'bgimg':'b-'+c)+(rain?' rain':'')+(cfg.calm?' calm':'');b.style.backgroundImage=im?'url('+im+')':''}
 function stage(a){return (STG.find(x=>a<=x.max)||STG[STG.length-1]||{name:''}).name}
 function hud(){const s=st.s,sc=S[st.id];['a','t','h','s'].forEach(k=>{$('v'+k).textContent=s[k];$('g'+k).style.width=s[k]+'%'});$('when').textContent=(sc.title?sc.title+'  ·  ':'')+(sc.when||'');$('stage').textContent='관계 · '+stage(s.a);$('inner').textContent=(INF.innerLabel||'속마음')+' — '+(sc.inner||'');$('inner').classList.toggle('hide',!sc.inner)}
@@ -340,7 +340,7 @@ applyCfg();
 $('tNew').onclick=()=>askName();$('tCont').onclick=()=>resume(LS.g('auto'));$('tLoad').onclick=()=>slots('load');$('tChar').onclick=chars;$('tEnd').onclick=endList;$('tSet').onclick=settings;$('tScr').onclick=viewer;
 $('box').onclick=()=>{if(busy)return;if(skip){setSkip(0);return}if(tyI){fin();return}show()};
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&inGame()&&$('ov').classList.contains('hide')&&$('end').classList.contains('hide')&&$('ch').classList.contains('hide')&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();$('box').onclick()}});
-$('bLog').onclick=log;$('bBack').onclick=back;$('stat').onclick=()=>$('stat').classList.toggle('min');$('bMenu').onclick=menu;$('bAuto').onclick=()=>setAuto(!auto);$('bSkip').onclick=()=>setSkip(!skip);
+$('bBgm').onclick=()=>{cfg.mute=cfg.mute?0:1;applyCfg();BGM.start()};$('bLog').onclick=log;$('bBack').onclick=back;$('stat').onclick=()=>$('stat').classList.toggle('min');$('bMenu').onclick=menu;$('bAuto').onclick=()=>setAuto(!auto);$('bSkip').onclick=()=>setSkip(!skip);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&inGame())LS.s('auto',st)});
 if(START)newGame(START);
 }
